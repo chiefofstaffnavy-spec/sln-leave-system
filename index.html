@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sri Lanka Navy – Officer Leave &amp; Movement Management System</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --navy-dark: #071426;
@@ -777,10 +778,12 @@
             <h2>Officer Personnel Management</h2>
             <div class="btn-group no-print">
               <button class="btn btn-outline" onclick="printSection('personnel')">Print Officer List</button>
-              <label class="btn btn-gold admin-only" style="cursor:pointer;" title="CSV columns: Rank, Name, Officer Number, Appointment">
-                Import Excel (CSV)
-                <input type="file" id="importOfficersFile" accept=".csv" style="display:none;" onchange="importOfficersCSV(event)" />
+              <label class="btn btn-gold admin-only" style="cursor:pointer;" title="Excel (.xlsx / .csv) columns: Rank, Name, Officer Number, Appointment">
+                Import (.xlsx)
+                <input type="file" id="importOfficersFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importOfficersExcel(event)" />
               </label>
+              <button class="btn btn-success admin-only" onclick="exportOfficersExcel()">Export (.xlsx)</button>
+              <button class="btn btn-danger admin-only" onclick="deleteAllOfficers()">Delete All</button>
               <button class="btn btn-primary admin-only" onclick="openOfficerModal()">+ Add New Officer</button>
             </div>
           </div>
@@ -1044,11 +1047,14 @@
             <input type="text" id="offAppointment" placeholder="e.g. Executive Officer" />
           </div>
         </div>
-        <div class="modal-footer" style="justify-content:space-between;">
-          <label class="btn btn-gold" style="cursor:pointer;" title="CSV columns: Rank, Name, Officer Number, Appointment">
-            Import Excel (CSV)
-            <input type="file" accept=".csv" style="display:none;" onchange="importOfficersCSV(event); closeModal('officerModal');" />
-          </label>
+        <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <label class="btn btn-gold" style="cursor:pointer;" title="Excel (.xlsx / .csv) columns: Rank, Name, Officer Number, Appointment">
+              Import (.xlsx)
+              <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importOfficersExcel(event); closeModal('officerModal');" />
+            </label>
+            <button type="button" class="btn btn-success" onclick="exportOfficersExcel()">Export (.xlsx)</button>
+          </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn btn-outline" onclick="closeModal('officerModal')">Cancel</button>
             <button type="submit" class="btn btn-primary">Save Officer</button>
@@ -1520,63 +1526,101 @@
       refreshAll();
     }
 
-    function parseCSVLine(line) {
-      const res = [];
-      let cur = "";
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
-          else { inQuotes = !inQuotes; }
-        } else if (ch === "," && !inQuotes) {
-          res.push(cur.trim());
-          cur = "";
-        } else {
-          cur += ch;
-        }
+    function deleteAllOfficers() {
+      const db = loadDB();
+      if (db.officers.length === 0) {
+        alert("No officers to delete.");
+        return;
       }
-      res.push(cur.trim());
-      return res;
+      if (!confirm(`Are you sure you want to delete ALL ${db.officers.length} registered officers?`)) return;
+      db.officers = [];
+      saveDB(db);
+      addLog("DELETE_ALL_OFFICERS", "Deleted all registered officers");
+      refreshAll();
     }
 
-    function importOfficersCSV(event) {
+    function exportOfficersExcel() {
+      const db = loadDB();
+      if (db.officers.length === 0) {
+        alert("No officers to export.");
+        return;
+      }
+      const rows = db.officers.map((o) => ({
+        "Rank": o.rank,
+        "Name": o.name,
+        "Officer Number": o.officerNumber,
+        "Appointment": o.appointment || ""
+      }));
+      if (typeof XLSX !== "undefined") {
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Officers");
+        XLSX.writeFile(wb, `SLN_Officers_${new Date().toISOString().split("T")[0]}.xlsx`);
+        addLog("EXPORT_OFFICERS_XLSX", `Exported ${rows.length} officer(s) to .xlsx`);
+      } else {
+        const headers = ["Rank", "Name", "Officer Number", "Appointment"];
+        const csv = "\uFEFF" + [headers.join(","), ...rows.map((r) => headers.map((h) => `"${String(r[h]).replace(/"/g, '""')}"`).join(","))].join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `SLN_Officers_${new Date().toISOString().split("T")[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function importOfficersExcel(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (typeof XLSX === "undefined") {
+        alert("Excel (.xlsx) library failed to load. Please check your internet connection or use CSV.");
+        event.target.value = "";
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
-        const text = e.target.result.replace(/^\uFEFF/, "");
-        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-        if (lines.length === 0) {
-          alert("The CSV file is empty.");
-          return;
-        }
-        const db = loadDB();
-        let added = 0;
-        lines.forEach((line, idx) => {
-          const cols = parseCSVLine(line);
-          if (idx === 0 && cols[0].toLowerCase() === "rank") return; // skip header row
-          const [rank, name, officerNumber, appointment = ""] = cols;
-          if (!rank || !name || !officerNumber) return;
-          db.officers.push({
-            id: "off-" + Date.now() + "-" + idx,
-            rank,
-            name,
-            officerNumber,
-            appointment
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+          if (jsonRows.length === 0) {
+            alert("The Excel file is empty.");
+            return;
+          }
+          const db = loadDB();
+          let added = 0;
+          jsonRows.forEach((row, idx) => {
+            const norm = {};
+            Object.keys(row).forEach((k) => { norm[k.trim().toLowerCase()] = String(row[k]).trim(); });
+            const rank = norm["rank"] || "";
+            const name = norm["name"] || "";
+            const officerNumber = norm["officer number"] || norm["officernumber"] || norm["officer no"] || "";
+            const appointment = norm["appointment"] || "";
+            if (!rank || !name || !officerNumber) return;
+            db.officers.push({
+              id: "off-" + Date.now() + "-" + idx,
+              rank,
+              name,
+              officerNumber,
+              appointment
+            });
+            added++;
           });
-          added++;
-        });
-        if (added > 0) {
-          saveDB(db);
-          addLog("IMPORT_OFFICERS", `Imported ${added} officer(s) from ${file.name}`);
-          refreshAll();
-          alert(`Successfully imported ${added} officer(s)!`);
-        } else {
-          alert("No valid officer rows found. Expected columns: Rank, Name, Officer Number, Appointment");
+          if (added > 0) {
+            saveDB(db);
+            addLog("IMPORT_OFFICERS_XLSX", `Imported ${added} officer(s) from ${file.name}`);
+            refreshAll();
+            alert(`Successfully imported ${added} officer(s)!`);
+          } else {
+            alert("No valid officer rows found. Expected columns: Rank, Name, Officer Number, Appointment");
+          }
+        } catch (err) {
+          alert("Failed to read Excel file: " + err.message);
         }
       };
-      reader.readAsText(file);
+      reader.readAsArrayBuffer(file);
       event.target.value = "";
     }
 
