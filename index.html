@@ -767,7 +767,7 @@
                   </tr>
                 </thead>
                 <tbody id="calSelectedBody">
-                  <tr><td colspan="8" class="empty-state">Click any date above to see officers on leave or movement.</td></tr>
+                  <tr><td colspan="9" class="empty-state">Click any date above to see officers on leave or movement.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2067,9 +2067,12 @@
         if (dateStr === todayStr) classes.push("today");
         if (dateStr === calSelectedDate) classes.push("selected");
 
-        const pills = dayRecs.slice(0, 3).map((r) =>
-          `<div class="cal-pill ${pillClass[r.category] || "badge-leave"}" title="${escapeHtml(r.rank)} ${escapeHtml(r.name)} (${escapeHtml(r.category)})">${escapeHtml(r.name)}</div>`
-        ).join("");
+        const pills = dayRecs.slice(0, 3).map((r) => {
+          const off = db.officers.find((o) => o.id === r.officerId);
+          const appt = (off && off.appointment) || r.appointment || "";
+          const label = appt ? `${r.name} (${appt})` : r.name;
+          return `<div class="cal-pill ${pillClass[r.category] || "badge-leave"}" title="${escapeHtml(r.rank)} ${escapeHtml(label)} (${escapeHtml(r.category)})">${escapeHtml(label)}</div>`;
+        }).join("");
         const more = dayRecs.length > 3 ? `<div style="font-size:0.68rem; color:var(--text-muted);">+${dayRecs.length - 3} more</div>` : "";
 
         html += `
@@ -2086,20 +2089,25 @@
       const selRecs = filteredRecs.filter((r) => r.fromDate <= calSelectedDate && r.toDate >= calSelectedDate);
       const tbody = document.getElementById("calSelectedBody");
       if (selRecs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No leave or movement records on ${calSelectedDate}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No leave or movement records on ${calSelectedDate}.</td></tr>`;
       } else {
-        tbody.innerHTML = selRecs.map((r) => `
+        tbody.innerHTML = selRecs.map((r) => {
+          const off = db.officers.find((o) => o.id === r.officerId);
+          const appt = (off && off.appointment) || r.appointment || "-";
+          return `
           <tr>
             <td>${escapeHtml(r.rank)}</td>
             <td>${escapeHtml(r.name)}</td>
             <td>${escapeHtml(r.officerNumber)}</td>
+            <td>${escapeHtml(appt)}</td>
             <td>${categoryBadge(r.category)}</td>
             <td>${escapeHtml(r.fromDate)}</td>
             <td>${escapeHtml(r.toDate)}</td>
             <td>${escapeHtml(r.fromTime)}</td>
             <td>${escapeHtml(r.toTime)}</td>
           </tr>
-        `).join("");
+        `;
+        }).join("");
       }
     }
 
