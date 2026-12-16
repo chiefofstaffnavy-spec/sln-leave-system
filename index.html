@@ -605,11 +605,6 @@
       </div>
       <div class="login-body">
         <div id="loginError" class="alert alert-danger"></div>
-        <div class="demo-box">
-          <strong>Default Accounts:</strong><br />
-          Administrator: <code>admin</code> / <code>admin123</code><br />
-          View-Only User: <code>viewer</code> / <code>viewer123</code>
-        </div>
         <form id="loginForm">
           <div class="form-group">
             <label for="loginUsername">Username</label>
@@ -646,12 +641,12 @@
       <nav class="sidebar">
         <div class="nav-item active" data-section="dashboard">Dashboard</div>
         <div class="nav-item" data-section="calendar">Calendar View</div>
-        <div class="nav-item" data-section="personnel">Officer Personnel</div>
-        <div class="nav-item" data-section="records">Leave &amp; Movements</div>
-        <div class="nav-item" data-section="reports">Reports &amp; Print</div>
+        <div class="nav-item admin-only" data-section="personnel">Officer Personnel</div>
+        <div class="nav-item admin-only" data-section="records">Leave &amp; Movements</div>
+        <div class="nav-item admin-only" data-section="reports">Reports &amp; Print</div>
         <div class="nav-item admin-only" data-section="users">User Accounts</div>
-        <div class="nav-item" data-section="logs">Activity History</div>
-        <div class="nav-item" data-section="backup">Backup &amp; Sync</div>
+        <div class="nav-item admin-only" data-section="logs">Activity History</div>
+        <div class="nav-item admin-only" data-section="backup">Backup &amp; Sync</div>
       </nav>
 
       <main class="content">
@@ -690,7 +685,7 @@
           <div class="card">
             <div class="card-title">
               <span>Recent Leave &amp; Movement Records</span>
-              <button class="btn btn-outline btn-sm no-print" onclick="switchSection('records')">View All Records</button>
+              <button class="btn btn-outline btn-sm no-print admin-only" onclick="switchSection('records')">View All Records</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1230,8 +1225,8 @@
           }
         ],
         users: [
-          { id: "usr-1", username: "admin", fullName: "System Administrator", password: "admin123", role: "Administrator" },
-          { id: "usr-2", username: "viewer", fullName: "Duty Officer (View-Only)", password: "viewer123", role: "View-Only" }
+          { id: "usr-1", username: "admin", fullName: "System Administrator", password: "Cos123456789", role: "Administrator" },
+          { id: "usr-2", username: "user", fullName: "Duty Officer (View-Only)", password: "user123", role: "View-Only" }
         ],
         logs: [
           { timestamp: new Date().toLocaleString(), user: "system", action: "INIT", details: "Initialized SLN Officer Leave & Movement System" }
@@ -1247,7 +1242,20 @@
         return db;
       }
       try {
-        return JSON.parse(raw);
+        const db = JSON.parse(raw);
+        if (Array.isArray(db.users)) {
+          const viewerIdx = db.users.findIndex((u) => u.username === "viewer");
+          if (viewerIdx !== -1 && !db.users.some((u) => u.username === "user")) {
+            db.users[viewerIdx] = { ...db.users[viewerIdx], username: "user", password: "user123" };
+            saveDB(db);
+          }
+          const adminIdx = db.users.findIndex((u) => u.username === "admin" && u.password === "admin123");
+          if (adminIdx !== -1) {
+            db.users[adminIdx] = { ...db.users[adminIdx], password: "Cos123456789" };
+            saveDB(db);
+          }
+        }
+        return db;
       } catch {
         const db = getDefaultDB();
         saveDB(db);
