@@ -2071,7 +2071,7 @@
         const pills = dayRecs.slice(0, 3).map((r) => {
           const off = db.officers.find((o) => o.id === r.officerId);
           const appt = (off && off.appointment) || r.appointment || "";
-          const label = appt ? `${r.name} (${appt})` : r.name;
+          const label = appt || r.name;
           return `<div class="cal-pill ${pillClass[r.category] || "badge-leave"}" title="${escapeHtml(r.rank)} ${escapeHtml(r.name)}${appt ? " - " + escapeHtml(appt) : ""} (${escapeHtml(r.category)})">${escapeHtml(label)}</div>`;
         }).join("");
         const more = dayRecs.length > 3 ? `<div style="font-size:0.68rem; color:var(--text-muted);">+${dayRecs.length - 3} more</div>` : "";
