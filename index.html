@@ -695,6 +695,7 @@
                     <th>Rank</th>
                     <th>Name</th>
                     <th>Officer Number</th>
+                    <th>Appointment</th>
                     <th>Category</th>
                     <th>From Date</th>
                     <th>To Date</th>
@@ -757,6 +758,7 @@
                     <th>Rank</th>
                     <th>Name</th>
                     <th>Officer Number</th>
+                    <th>Appointment</th>
                     <th>Category</th>
                     <th>From Date</th>
                     <th>To Date</th>
@@ -938,6 +940,7 @@
                     <th>Rank</th>
                     <th>Name</th>
                     <th>Officer Number</th>
+                    <th>Appointment</th>
                     <th>Category</th>
                     <th>From Date</th>
                     <th>To Date</th>
@@ -1410,21 +1413,26 @@
       const tbody = document.getElementById("dashboardRecentBody");
       const recent = [...db.records].slice(0, 8);
       if (recent.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No records found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No records found.</td></tr>`;
         return;
       }
-      tbody.innerHTML = recent.map((r) => `
+      tbody.innerHTML = recent.map((r) => {
+        const off = db.officers.find((o) => o.id === r.officerId);
+        const appt = (off && off.appointment) || r.appointment || "-";
+        return `
         <tr>
           <td>${escapeHtml(r.rank)}</td>
           <td>${escapeHtml(r.name)}</td>
           <td>${escapeHtml(r.officerNumber)}</td>
+          <td>${escapeHtml(appt)}</td>
           <td>${categoryBadge(r.category)}</td>
           <td>${escapeHtml(r.fromDate)}</td>
           <td>${escapeHtml(r.toDate)}</td>
           <td>${escapeHtml(r.fromTime)}</td>
           <td>${escapeHtml(r.toTime)}</td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
     }
 
     // Officers
