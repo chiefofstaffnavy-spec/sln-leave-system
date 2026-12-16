@@ -777,6 +777,10 @@
             <h2>Officer Personnel Management</h2>
             <div class="btn-group no-print">
               <button class="btn btn-outline" onclick="printSection('personnel')">Print Officer List</button>
+              <label class="btn btn-gold admin-only" style="cursor:pointer;" title="CSV columns: Rank, Name, Officer Number, Appointment">
+                Import Excel (CSV)
+                <input type="file" id="importOfficersFile" accept=".csv" style="display:none;" onchange="importOfficersCSV(event)" />
+              </label>
               <button class="btn btn-primary admin-only" onclick="openOfficerModal()">+ Add New Officer</button>
             </div>
           </div>
@@ -1508,6 +1512,66 @@
       saveDB(db);
       addLog("DELETE_OFFICER", `Deleted ${o.rank} ${o.name} (${o.officerNumber})`);
       refreshAll();
+    }
+
+    function parseCSVLine(line) {
+      const res = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else { inQuotes = !inQuotes; }
+        } else if (ch === "," && !inQuotes) {
+          res.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function importOfficersCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result.replace(/^\uFEFF/, "");
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length === 0) {
+          alert("The CSV file is empty.");
+          return;
+        }
+        const db = loadDB();
+        let added = 0;
+        lines.forEach((line, idx) => {
+          const cols = parseCSVLine(line);
+          if (idx === 0 && cols[0].toLowerCase() === "rank") return; // skip header row
+          const [rank, name, officerNumber, appointment = ""] = cols;
+          if (!rank || !name || !officerNumber) return;
+          db.officers.push({
+            id: "off-" + Date.now() + "-" + idx,
+            rank,
+            name,
+            officerNumber,
+            appointment
+          });
+          added++;
+        });
+        if (added > 0) {
+          saveDB(db);
+          addLog("IMPORT_OFFICERS", `Imported ${added} officer(s) from ${file.name}`);
+          refreshAll();
+          alert(`Successfully imported ${added} officer(s)!`);
+        } else {
+          alert("No valid officer rows found. Expected columns: Rank, Name, Officer Number, Appointment");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
     }
 
     // Records
