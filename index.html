@@ -1044,9 +1044,15 @@
             <input type="text" id="offAppointment" placeholder="e.g. Executive Officer" />
           </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" onclick="closeModal('officerModal')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Officer</button>
+        <div class="modal-footer" style="justify-content:space-between;">
+          <label class="btn btn-gold" style="cursor:pointer;" title="CSV columns: Rank, Name, Officer Number, Appointment">
+            Import Excel (CSV)
+            <input type="file" accept=".csv" style="display:none;" onchange="importOfficersCSV(event); closeModal('officerModal');" />
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline" onclick="closeModal('officerModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Officer</button>
+          </div>
         </div>
       </form>
     </div>
