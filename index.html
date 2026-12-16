@@ -873,6 +873,7 @@
                     <th>Rank</th>
                     <th>Name</th>
                     <th>Officer Number</th>
+                    <th>Appointment</th>
                     <th>Category</th>
                     <th>From Date</th>
                     <th>To Date</th>
@@ -2071,7 +2072,7 @@
           const off = db.officers.find((o) => o.id === r.officerId);
           const appt = (off && off.appointment) || r.appointment || "";
           const label = appt ? `${r.name} (${appt})` : r.name;
-          return `<div class="cal-pill ${pillClass[r.category] || "badge-leave"}" title="${escapeHtml(r.rank)} ${escapeHtml(label)} (${escapeHtml(r.category)})">${escapeHtml(label)}</div>`;
+          return `<div class="cal-pill ${pillClass[r.category] || "badge-leave"}" title="${escapeHtml(r.rank)} ${escapeHtml(r.name)}${appt ? " - " + escapeHtml(appt) : ""} (${escapeHtml(r.category)})">${escapeHtml(label)}</div>`;
         }).join("");
         const more = dayRecs.length > 3 ? `<div style="font-size:0.68rem; color:var(--text-muted);">+${dayRecs.length - 3} more</div>` : "";
 
