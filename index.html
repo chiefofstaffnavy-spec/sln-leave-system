@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sri Lanka Navy – Officer Leave &amp; Movement Management System</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --navy-dark: #071426;
@@ -652,7 +654,7 @@
 
       <main class="content">
         <div class="drive-banner no-print">
-          <strong>Offline &amp; Google Drive Ready:</strong> This standalone HTML application runs directly in your browser. Use <strong>Backup &amp; Sync</strong> to export or load the shared JSON data file when syncing via Google Drive.
+          <strong>Cloud Sync Active (Firebase):</strong> All changes made by Admin are automatically synced in real time to all connected users.
         </div>
 
         <!-- DASHBOARD -->
@@ -1206,6 +1208,40 @@
     const STORAGE_KEY = "sln_officer_leave_db_v1";
     let currentUser = null;
 
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyC4QEJuwEo41eVRKbc5k0a27yBBcUzLUFM",
+      authDomain: "officerleavemanagementsystem.firebaseapp.com",
+      projectId: "officerleavemanagementsystem",
+      storageBucket: "officerleavemanagementsystem.firebasestorage.app",
+      messagingSenderId: "937015765004",
+      appId: "1:937015765004:web:08158e29488ad3d89aa629",
+      measurementId: "G-WNGEHTM4K9"
+    };
+
+    let firestoreDoc = null;
+    try {
+      if (typeof firebase !== "undefined") {
+        firebase.initializeApp(firebaseConfig);
+        const fsDb = firebase.firestore();
+        firestoreDoc = fsDb.collection("sln_system").doc("main_db");
+        firestoreDoc.onSnapshot((snap) => {
+          if (snap.exists) {
+            const remoteData = snap.data();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+            if (currentUser) refreshAll();
+          } else {
+            const initial = loadDB();
+            firestoreDoc.set(initial).catch(() => {});
+          }
+        }, (err) => {
+          console.warn("Firestore sync listener error:", err);
+        });
+      }
+    } catch (e) {
+      console.warn("Firebase init error:", e);
+    }
+
     function getDefaultDB() {
       const today = new Date();
       const fmt = (d) => d.toISOString().split("T")[0];
@@ -1285,6 +1321,9 @@
 
     function saveDB(db) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      if (firestoreDoc) {
+        firestoreDoc.set(db).catch((err) => console.warn("Firestore save error:", err));
+      }
     }
 
     function addLog(action, details) {
